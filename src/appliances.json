@@ -1,0 +1,26 @@
+{
+    "Fridge": {
+        "power": 150,
+        "priority": "High"
+    },
+    "Lights": {
+        "power": 200,
+        "priority": "High"
+    },
+    "TV": {
+        "power": 120,
+        "priority": "Medium"
+    },
+    "AC": {
+        "power": 1500,
+        "priority": "High"
+    },
+    "Washer": {
+        "power": 500,
+        "priority": "Low"
+    },
+    "Heater": {
+        "power": 1200,
+        "priority": "Low"
+    }
+}
