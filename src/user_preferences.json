@@ -1,26 +1,12 @@
 {
-  "Fridge": {
-    "can_be_delayed": false,
-    "allowed_hours": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
-  },
-  "Lights": {
-    "can_be_delayed": false,
-    "allowed_hours": [5,6,7,18,19,20,21,22,23]
-  },
-  "TV": {
-    "can_be_delayed": true,
-    "allowed_hours": [17,18,19,20,21]
-  },
-  "AC": {
-    "can_be_delayed": true,
-    "allowed_hours": [13,14,15,16,17,18,19,20,21,22]
-  },
-  "Washer": {
-    "can_be_delayed": true,
-    "allowed_hours": [10,11,12,13,14,15]
-  },
-  "Heater": {
-    "can_be_delayed": true,
-    "allowed_hours": [6,7,8,9]
-  }
+  "Fridge": { "can_be_delayed": false, "allowed_hours": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23] },
+  "Lights": { "can_be_delayed": false, "allowed_hours": [5,6,7,18,19,20,21,22,23] },
+  "TV": { "can_be_delayed": true, "allowed_hours": [18,19,20,21,22] },
+  "AC": { "can_be_delayed": true, "allowed_hours": [12,13,14,18,19,20,21] },
+  "Washer": { "can_be_delayed": true, "allowed_hours": [10,11,12,13,14,15] },
+  "Heater": { "can_be_delayed": true, "allowed_hours": [6,7,8,9] },
+  "Microwave": { "can_be_delayed": false, "allowed_hours": [7,8,9,12,13,19,20] },
+  "Computer": { "can_be_delayed": true, "allowed_hours": [9,10,11,12,13,14,15,16] },
+  "Iron": { "can_be_delayed": true, "allowed_hours": [8,9,10] },
+  "Fan": { "can_be_delayed": false, "allowed_hours": [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23] }
 }

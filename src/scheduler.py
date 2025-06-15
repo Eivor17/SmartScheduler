@@ -1,11 +1,12 @@
 import pandas as pd, json, os
 
-# === Explainability Log ===
-explain_log = []
-
 # === Load Preferences ===
 with open("src/user_preferences.json") as f:
     PREF = json.load(f)
+
+# === Load Appliance Power Profiles ===
+with open("src/appliance_profile.json") as f:
+    PROFILE = json.load(f)
 
 # === Load Simulated May 8 Usage ===
 orig = pd.read_csv("data/simulated_usage.csv", parse_dates=["time"])
@@ -30,57 +31,67 @@ else:
 
 # === Build Smart Schedule ===
 sched_rows = []
+explain_log = []
+
+# === Sort appliances by priority (lower number = higher priority) ===
+default_profile = {"nominal_power": 100, "min_power": 20, "priority_level": 5}
+sorted_apps = sorted(
+    appliance_list,
+    key=lambda a: PROFILE.get(a, default_profile).get("priority_level", 5)
+)
 
 for _, row in fut.iterrows():
     hour = row["time"].hour
     time = row["time"]
     forecasted_load = row["predicted_load"]
 
-    for name in appliance_list:
-        # Allocate equal share of forecasted load per appliance
-        base_power = forecasted_load / n_devices
-        status = 1
-        reason = ""
+    remaining_power = forecasted_load
 
-        # === Check for manual override first ===
+    for name in sorted_apps:
+        profile = PROFILE.get(name, default_profile)
+        prefs = PREF.get(name, {})
+        min_power = profile.get("min_power", 20)
+        nominal = profile.get("nominal_power", 100)
+        can_delay = prefs.get("can_be_delayed", True)
+        allowed_hours = prefs.get("allowed_hours", list(range(24)))
+
+        # === Check manual override ===
         override = next((o for o in manual_overrides if o["appliance"] == name and o["hour"] == hour), None)
         if override:
             if override["action"] == "Turn OFF":
                 status = 0
-                power = 0
-                reason = "Manual override: forced OFF"
-            elif override["action"] == "Turn ON":
+                assigned = 0
+                reason = "Manual override: OFF"
+            else:
                 status = 1
-                power = base_power
-                reason = "Manual override: forced ON"
+                assigned = max(min_power, min(nominal, remaining_power))
+                remaining_power -= assigned
+                reason = "Manual override: ON"
         else:
-            # === Apply scheduler logic ===
-            prefs = PREF.get(name, {})
-            can_delay = prefs.get("can_be_delayed", True)
-            allowed_hours = prefs.get("allowed_hours", list(range(24)))
-
-            if hour not in pred_peaks:
+            # Scheduler logic
+            if hour in pred_peaks and can_delay and hour not in allowed_hours:
+                status = 0
+                assigned = 0
+                reason = "Deferred: peak hour + user preference"
+            elif not can_delay and hour not in allowed_hours:
+                status = 0
+                assigned = 0
+                reason = "Not allowed hour"
+            elif remaining_power >= min_power:
                 status = 1
-                power = base_power
-                reason = "Allowed (non-peak hour)"
-            elif not can_delay:
-                status = 1
-                power = base_power
-                reason = "Allowed (user prefers no delay)"
-            elif hour in allowed_hours:
-                status = 1
-                power = base_power
-                reason = "Allowed (hour in allowed_hours)"
+                assigned = min(nominal, remaining_power)
+                remaining_power -= assigned
+                reason = "Scheduled"
             else:
                 status = 0
-                power = 0
-                reason = f"Delayed (hour {hour} not in allowed_hours {allowed_hours})"
+                assigned = 0
+                reason = f"Insufficient power (min {min_power})"
 
         sched_rows.append({
             "time": time,
             "appliance": name,
             "status": status,
-            "power": power
+            "power": assigned if status else 0
         })
 
         explain_log.append({
@@ -88,6 +99,7 @@ for _, row in fut.iterrows():
             "appliance": name,
             "hour": hour,
             "status": "On" if status else "Off",
+            "allocated_power": assigned,
             "reason": reason
         })
 
@@ -100,4 +112,4 @@ explain_df = pd.DataFrame(explain_log)
 explain_df.to_csv("data/schedule_explain.csv", index=False)
 
 print("✅ Smart scheduling complete.")
-print("📂 Data written to: data/scheduled_usage.csv + data/schedule_explain.csv")
+print("📂 Data written to: data/scheduled_usage.csv + schedule_explain.csv")
