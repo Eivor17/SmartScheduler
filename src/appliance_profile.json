@@ -1,0 +1,12 @@
+{
+  "Fridge": { "nominal_power": 150, "min_power": 50 },
+  "Lights": { "nominal_power": 100, "min_power": 20 },
+  "TV": { "nominal_power": 200, "min_power": 60 },
+  "AC": { "nominal_power": 1200, "min_power": 800 },
+  "Washer": { "nominal_power": 500, "min_power": 300 },
+  "Heater": { "nominal_power": 1800, "min_power": 1000 },
+  "Microwave": { "nominal_power": 1100, "min_power": 700 },
+  "Computer": { "nominal_power": 300, "min_power": 150 },
+  "Iron": { "nominal_power": 1000, "min_power": 600 },
+  "Fan": { "nominal_power": 75, "min_power": 30 }
+}

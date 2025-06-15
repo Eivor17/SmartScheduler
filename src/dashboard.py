@@ -20,7 +20,6 @@ section = st.sidebar.radio("Go to section", [
     "Live Simulation"
 ])
 
-
 # Load data
 original = pd.read_csv("data/simulated_usage.csv", parse_dates=["time"])
 scheduled = pd.read_csv("data/scheduled_usage.csv", parse_dates=["time"])
@@ -28,17 +27,21 @@ forecast = pd.read_csv("data/forecasted_load.csv", parse_dates=["time"])
 original["hour"] = original["time"].dt.hour
 scheduled["hour"] = scheduled["time"].dt.hour
 
+# ========== Overview ==========
 if section == "Overview":
     st.title("🏠 Smart Appliance Scheduler")
     st.markdown("""
     Welcome to the Smart Scheduler Dashboard!  
-    Navigate using the sidebar to view load analytics, edit preferences, manage overrides, and analyze system impact.  
+    Use the sidebar to explore appliance-level data, visualize load shifting, edit preferences, simulate performance, and export results.
     """)
 
+# ========== Load Comparison ==========
 elif section == "Load Comparison":
     st.title("📊 Power Usage Comparison")
+
     orig_hourly = original.groupby("time")["power"].sum()
     sched_hourly = scheduled.groupby("time")["power"].sum()
+
     fig1, ax1 = plt.subplots(figsize=(10, 4))
     ax1.plot(orig_hourly.index, orig_hourly.values, label="Original Load (May 8)", color="red")
     ax1.plot(sched_hourly.index, sched_hourly.values, label="Scheduled Load (May 9)", color="green")
@@ -50,8 +53,7 @@ elif section == "Load Comparison":
     ax1.grid(True)
     st.pyplot(fig1)
 
-    # Stacked appliance load
-    st.subheader("📦 Appliance-wise Load Contribution (Stacked Area)")
+    st.subheader("📦 Appliance-wise Scheduled Contribution")
     stacked = scheduled.groupby(["time", "appliance"])["power"].sum().unstack().fillna(0)
     fig2, ax2 = plt.subplots(figsize=(10, 4))
     stacked.plot.area(ax=ax2)
@@ -62,9 +64,7 @@ elif section == "Load Comparison":
     st.pyplot(fig2)
 
     st.subheader("📈 ML Forecasted Load for May 9")
-
     try:
-        forecast["time"] = pd.to_datetime(forecast["time"])
         fig3, ax3 = plt.subplots(figsize=(10, 4))
         ax3.plot(forecast["time"], forecast["predicted_load"], marker="o", label="Predicted Load", color="blue")
         ax3.axhline(3000, linestyle="--", color="red", label="Threshold (3000W)")
@@ -77,7 +77,16 @@ elif section == "Load Comparison":
     except Exception as e:
         st.warning(f"Could not plot forecasted load: {e}")
 
+    # Energy savings summary
+    st.subheader("🔍 Energy Summary")
+    energy_orig = orig_hourly.sum()
+    energy_sched = sched_hourly.sum()
+    percent_saved = ((energy_orig - energy_sched) / energy_orig) * 100 if energy_orig else 0
+    st.metric("Energy Before Scheduling", f"{energy_orig:.2f} Wh")
+    st.metric("Energy After Scheduling", f"{energy_sched:.2f} Wh")
+    st.metric("Energy Reduction", f"{energy_orig - energy_sched:.2f} Wh", delta=f"{percent_saved:.2f}%")
 
+# ========== Preferences Editor ==========
 elif section == "Preferences Editor":
     st.title("⚙️ User Preferences Editor")
     prefs_path = Path("src/user_preferences.json")
@@ -97,6 +106,7 @@ elif section == "Preferences Editor":
             json.dump(edited, f, indent=4)
         st.success("Preferences saved successfully.")
 
+# ========== Scheduling Logs ==========
 elif section == "Scheduling Logs":
     st.title("🧠 Scheduling Reason Log")
     try:
@@ -105,6 +115,7 @@ elif section == "Scheduling Logs":
     except:
         st.warning("Explanation log not found. Run scheduler to generate.")
 
+# ========== Manual Overrides ==========
 elif section == "Manual Overrides":
     st.title("🖐️ Manual Appliance Overrides")
     override_file = "data/overrides.csv"
@@ -136,10 +147,10 @@ elif section == "Manual Overrides":
     else:
         st.info("No overrides logged yet.")
 
+# ========== Monitoring & Insights ==========
 elif section == "Monitoring & Insights":
     st.title("📈 Monitoring & Efficiency Insights")
 
-    # Comfort vs efficiency score
     st.subheader("💡 Comfort vs Efficiency Score")
     flexible = scheduled[scheduled["appliance"].isin(
         [k for k, v in json.load(open("src/user_preferences.json")).items() if v.get("can_be_delayed", True)]
@@ -152,8 +163,6 @@ elif section == "Monitoring & Insights":
     colA, colB = st.columns(2)
     colA.metric("Comfort Score", f"{comfort_score:.2f} %")
     colB.metric("Efficiency Score", f"{efficiency_score:.2f} %")
-
-    st.markdown("Higher efficiency means more peak-hour loads were successfully shifted. Comfort score represents how many appliances still ran as per user preferences.")
 
     st.subheader("📊 Peak Load Reduction")
     forecast["hour"] = forecast["time"].dt.hour
@@ -171,6 +180,7 @@ elif section == "Monitoring & Insights":
     else:
         st.info("Real-time monitoring log not found.")
 
+# ========== Export ==========
 elif section == "Export Data":
     st.title("📦 Export & Raw Data")
 
@@ -190,18 +200,18 @@ elif section == "Export Data":
         st.write("🔹 Overrides", overrides.head())
     except:
         st.write("🔹 Overrides: Not Available")
-
     try:
         explain = pd.read_csv("data/schedule_explain.csv")
         st.write("🔹 Explanation Log", explain.head())
     except:
         st.write("🔹 Explanation Log: Not Available")
+
+# ========== Live Simulation ==========
 elif section == "Live Simulation":
     st.title("📡 Live Smart Home Simulation")
     st.markdown("Step through each hour to simulate scheduled appliance usage in real-time.")
 
     try:
-        scheduled = pd.read_csv("data/scheduled_usage.csv", parse_dates=["time"])
         scheduled["hour"] = scheduled["time"].dt.hour
     except Exception as e:
         st.error(f"❌ Error loading scheduled data: {e}")
@@ -218,24 +228,37 @@ elif section == "Live Simulation":
     if col2.button("🔄 Reset"):
         st.session_state.sim_hour = 0
 
-    # Extract data for this hour
     hour = st.session_state.sim_hour
     hourly_data = scheduled[scheduled["hour"] == hour]
     total_power = hourly_data["power"].sum()
-    running = hourly_data[hourly_data["status"] == 1]["appliance"].tolist()
+    running = hourly_data[hourly_data["status"] == 1][["appliance", "power"]]
 
-    st.metric("⚡ Total Power", f"{total_power:.2f} W", delta=None)
-    if total_power > 3000:
-        st.error("🚨 Peak Load Exceeded!")
-    else:
+    st.metric("⚡ Total Power", f"{total_power:.2f} W")
+
+    if total_power <= 3000:
         st.success("✅ Load within safe limit")
-
-    st.markdown("**🏠 Appliances ON:**")
-    if running:
-        st.write(running)
     else:
-        st.write("None running at this hour.")
+        st.error("🚨 Peak Load Exceeded!")
+
+    st.subheader("🏠 Appliance Status")
+    cols = st.columns(min(len(hourly_data), 4))
+    for i, (_, row) in enumerate(hourly_data.iterrows()):
+        name = row["appliance"]
+        status = "🟢 ON" if row["status"] == 1 else "🔴 OFF"
+        power = row["power"]
+        cols[i % 4].markdown(f"**{name}**  \n{status}  \n🔋 {power:.0f} W")
+
+    st.subheader("📊 Appliance Load This Hour")
+    bar_df = running.set_index("appliance")
+    if not bar_df.empty:
+        fig, ax = plt.subplots(figsize=(8, 3))
+        bar_df.plot(kind="bar", legend=False, ax=ax, color="skyblue")
+        ax.axhline(3000 / len(bar_df), linestyle="--", color="red", linewidth=1)
+        ax.set_ylabel("Power (W)")
+        ax.set_title("Appliance Load This Hour")
+        st.pyplot(fig)
+    else:
+        st.info("No appliances ON during this hour.")
 
     st.markdown("---")
-    st.markdown("🔍 Detailed Scheduled Data This Hour:")
     st.dataframe(hourly_data)
